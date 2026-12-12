@@ -71,9 +71,6 @@
                 <h1 class="page-title">Players</h1>
                 <p class="page-sub">Search a Teeworlds player to see their profile, playtime, and points history.</p>
             </div>
-            <div class="page-head-actions">
-                <a class="button ghost" href="#playerComparisonSection">Compare two players</a>
-            </div>
         </header>
 
         <section class="toolbar" aria-labelledby="player-search-title">
@@ -88,15 +85,11 @@
                 </div>
             </form>
 
-            <div class="compare-mobile">
-                <a class="button ghost" href="#playerComparisonSection">Compare two players</a>
-            </div>
-
             <div class="example-row">
                 <span class="example-label">Try</span>
                 <button class="chip" type="button" data-player-example="Nameless Tee">Nameless Tee</button>
                 <button class="chip" type="button" data-player-example="Cireme">Cireme</button>
-                <button class="chip" type="button" data-player-example="Silex">Silex</button>
+                <button class="chip" type="button" data-player-example="Zelamus">Zelamus</button>
             </div>
         </section>
 
@@ -450,28 +443,6 @@
                 </div>
             </section>
         </div>
-
-        <section class="panel" id="playerComparisonSection" aria-labelledby="compare-title">
-            <div class="panel-head">
-                <h2 class="panel-title" id="compare-title">Side-by-side comparison</h2>
-                <span class="panel-note">Two profiles at once</span>
-            </div>
-            <form class="comparison-form" id="comparisonForm">
-                <div class="field">
-                    <label class="field-label" for="player1SearchInput">First player</label>
-                    <input class="input" id="player1SearchInput" name="player1" type="search" placeholder="Player one" autocomplete="off" spellcheck="false">
-                </div>
-                <div class="field">
-                    <label class="field-label" for="player2SearchInput">Second player</label>
-                    <input class="input" id="player2SearchInput" name="player2" type="search" placeholder="Player two" autocomplete="off" spellcheck="false">
-                </div>
-                <div class="search-actions">
-                    <button class="button primary" id="comparePlayersButton" type="submit">Compare</button>
-                </div>
-            </form>
-            <div class="state-card" id="comparisonErrorMessage" role="alert" hidden></div>
-            <div id="comparisonResults" aria-live="polite"></div>
-        </section>
     </main>
 
     <footer class="site-footer">
@@ -491,11 +462,6 @@
             var loadingIndicator = document.getElementById("loadingIndicator");
             var errorMessage = document.getElementById("errorMessage");
             var playerStatsContainer = document.getElementById("playerStatsContainer");
-            var comparisonForm = document.getElementById("comparisonForm");
-            var player1SearchInput = document.getElementById("player1SearchInput");
-            var player2SearchInput = document.getElementById("player2SearchInput");
-            var comparisonResults = document.getElementById("comparisonResults");
-            var comparisonErrorMessage = document.getElementById("comparisonErrorMessage");
 
             var playtimeChartInstance = null;
             var pointsChartInstance = null;
@@ -507,7 +473,6 @@
             var currentTeeAssemblerString = null;
             var lastPlayerData = null;
             var playerRequestId = 0;
-            var comparisonRequestId = 0;
             var onlineAttempts = {};
             var toastTimer = null;
             var numberFormat = new Intl.NumberFormat("en-US");
@@ -563,16 +528,101 @@
                 };
             }
 
+            var CHART_COLOR_TOKENS = [
+                "--accent",
+                "--tier-moderate",
+                "--tier-novice",
+                "--tier-insane",
+                "--tier-extreme",
+                "--tier-brutal",
+                "--success",
+                "--danger"
+            ];
+
             function chartPalette(count) {
-                var rgb = hexToRgb(token("--accent"));
                 var colors = [];
 
                 for (var i = 0; i < count; i += 1) {
-                    var alpha = 0.92 - (i % 8) * 0.09;
-                    colors.push("rgba(" + rgb.r + ", " + rgb.g + ", " + rgb.b + ", " + alpha.toFixed(2) + ")");
+                    colors.push(token(CHART_COLOR_TOKENS[i % CHART_COLOR_TOKENS.length]));
                 }
 
                 return colors;
+            }
+
+            function tokenWithAlpha(name, alpha) {
+                var rgb = hexToRgb(token(name));
+                return "rgba(" + rgb.r + ", " + rgb.g + ", " + rgb.b + ", " + alpha + ")";
+            }
+
+            var LIST_LIMIT = 15;
+
+            function makeTableExpandable(tbody) {
+                if (!tbody) {
+                    return;
+                }
+
+                var table = tbody.closest("table");
+                var wrap = table ? table.closest(".table-wrap") : null;
+                var panel = tbody.closest(".panel");
+                var rows = Array.prototype.filter.call(tbody.rows, function (row) {
+                    return !row.querySelector(".table-empty");
+                });
+
+                if (panel) {
+                    var staleControls = panel.querySelectorAll(".list-expand-controls");
+
+                    staleControls.forEach(function (controls) {
+                        controls.remove();
+                    });
+                }
+
+                rows.forEach(function (row) {
+                    row.style.display = "";
+                    row.classList.remove("is-collapsed");
+                });
+
+                if (rows.length <= LIST_LIMIT || !wrap || !panel) {
+                    return;
+                }
+
+                rows.slice(LIST_LIMIT).forEach(function (row) {
+                    row.style.display = "none";
+                    row.classList.add("is-collapsed");
+                });
+
+                var controls = document.createElement("div");
+                controls.className = "list-expand-controls";
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "button ghost";
+                button.setAttribute("aria-expanded", "false");
+                button.textContent = "Show all " + rows.length + " items";
+                button.addEventListener("click", function () {
+                    var expanded = button.getAttribute("aria-expanded") === "true";
+
+                    if (expanded) {
+                        rows.slice(LIST_LIMIT).forEach(function (row) {
+                            row.style.display = "none";
+                            row.classList.add("is-collapsed");
+                        });
+                        button.setAttribute("aria-expanded", "false");
+                        button.textContent = "Show all " + rows.length + " items";
+                    } else {
+                        rows.slice(LIST_LIMIT).forEach(function (row) {
+                            row.style.display = "";
+                            row.classList.remove("is-collapsed");
+                        });
+                        button.setAttribute("aria-expanded", "true");
+                        button.textContent = "Show fewer items";
+                    }
+                });
+                controls.appendChild(button);
+
+                if (wrap.nextSibling) {
+                    panel.insertBefore(controls, wrap.nextSibling);
+                } else {
+                    panel.appendChild(controls);
+                }
             }
 
             function countryLabel(code) {
@@ -969,6 +1019,8 @@
                     mapCellEmpty.textContent = "No played maps found.";
                 }
 
+                makeTableExpandable(mostPlayedMapsTableBody);
+
                 var recentFinishesTableBody = document.getElementById("recentFinishesTableBody");
                 recentFinishesTableBody.innerHTML = "";
 
@@ -1003,6 +1055,8 @@
                     finishCell.textContent = "No recent finishes found.";
                 }
 
+                makeTableExpandable(recentFinishesTableBody);
+
                 var favouriteTeammatesTableBody = document.getElementById("favouriteTeammatesTableBody");
                 favouriteTeammatesTableBody.innerHTML = "";
 
@@ -1020,6 +1074,8 @@
                     teammateCell.className = "table-empty";
                     teammateCell.textContent = "No favourite teammates found.";
                 }
+
+                makeTableExpandable(favouriteTeammatesTableBody);
 
                 renderPieCharts(playerData);
                 renderCompletionProgress(playerData);
@@ -1056,8 +1112,10 @@
 
                 var axisColor = token("--text-2");
                 var gridColor = token("--border");
-                var accentColor = token("--accent");
-                var softColor = token("--accent-soft");
+                var playtimeColor = token("--tier-novice");
+                var playtimeFill = tokenWithAlpha("--tier-novice", 0.14);
+                var pointsColor = token("--tier-moderate");
+                var pointsFill = tokenWithAlpha("--tier-moderate", 0.14);
                 var playtimeCtx = document.getElementById("playtimeChart").getContext("2d");
 
                 if (playtimeChartInstance) {
@@ -1076,13 +1134,13 @@
                                 data: playerData.playtime_per_month.map(function (item) {
                                     return Math.round(item.seconds_played / 3600);
                                 }),
-                                borderColor: accentColor,
-                                backgroundColor: softColor,
+                                borderColor: playtimeColor,
+                                backgroundColor: playtimeFill,
                                 borderWidth: 2,
                                 pointRadius: 0,
                                 pointHoverRadius: 3,
-                                pointBackgroundColor: accentColor,
-                                pointBorderColor: accentColor,
+                                pointBackgroundColor: playtimeColor,
+                                pointBorderColor: playtimeColor,
                                 tension: 0.3,
                                 fill: true
                             }]
@@ -1163,13 +1221,13 @@
                                 data: filteredPointsGraph.map(function (item) {
                                     return item.points;
                                 }),
-                                borderColor: accentColor,
-                                backgroundColor: softColor,
+                                borderColor: pointsColor,
+                                backgroundColor: pointsFill,
                                 borderWidth: 2,
                                 pointRadius: 0,
                                 pointHoverRadius: 3,
-                                pointBackgroundColor: accentColor,
-                                pointBorderColor: accentColor,
+                                pointBackgroundColor: pointsColor,
+                                pointBorderColor: pointsColor,
                                 tension: 0.3,
                                 fill: true
                             }]
@@ -1359,6 +1417,8 @@
                     document.getElementById("totalProgressBar").style.width = "0%";
                     document.getElementById("totalProgressBar").textContent = "0%";
                 }
+
+                makeTableExpandable(completionProgressTableBody);
             }
 
             function renderTopRanks(playerData) {
@@ -1379,6 +1439,9 @@
                     tableMessage(recentBody, 6, "No recent top 10s found.");
                     tableMessage(rankBody, 2, "No rank distribution found.");
                     allBody.innerHTML = "";
+                    makeTableExpandable(recentBody);
+                    makeTableExpandable(rankBody);
+                    makeTableExpandable(allBody);
                     return;
                 }
 
@@ -1432,6 +1495,10 @@
                 } else {
                     tableMessage(allBody, 5, "No top 10s found.");
                 }
+
+                makeTableExpandable(recentBody);
+                makeTableExpandable(rankBody);
+                makeTableExpandable(allBody);
             }
 
             function sharePlayerProfile() {
@@ -1458,129 +1525,6 @@
                 tempInput.remove();
             }
 
-            function profileSummary(playerData) {
-                var info = playerData.recent_player_info && playerData.recent_player_info.length > 0
-                    ? playerData.recent_player_info[0]
-                    : playerData.profile;
-
-                return {
-                    name: playerData.profile.name || "N/A",
-                    points: formatCount(playerData.profile.points || 0),
-                    clan: info.clan || "No clan",
-                    country: countryLabel(info.country),
-                    finishes: formatCount(playerData.finishes ? playerData.finishes.length : 0),
-                    playtime: playerData.general_activity ? formatTime(playerData.general_activity.total_seconds_played) : "N/A",
-                    mapper: playerData.is_mapper ? "Yes" : "No"
-                };
-            }
-
-            async function comparePlayers() {
-                var requestId = ++comparisonRequestId;
-                var player1Name = player1SearchInput.value.trim();
-                var player2Name = player2SearchInput.value.trim();
-
-                comparisonErrorMessage.hidden = true;
-                comparisonResults.innerHTML = "";
-
-                if (!player1Name || !player2Name) {
-                    renderState(
-                        comparisonErrorMessage,
-                        "Enter two player names",
-                        "Type a name in both fields, then press Compare.",
-                        "",
-                        null
-                    );
-                    return;
-                }
-
-                var skeleton = document.createElement("div");
-                skeleton.className = "loading-panel";
-                skeleton.innerHTML = '<div class="loading-head"><span class="spinner" aria-hidden="true"></span><span class="skeleton skeleton-line skeleton-title" aria-hidden="true"></span></div><div class="skeleton-lines"><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line skeleton-copy"></span></div>';
-                comparisonResults.appendChild(skeleton);
-
-                try {
-                    var responses = await Promise.all([
-                        fetch("https://ddstats.tw/player/json?player=" + encodeURIComponent(player1Name)),
-                        fetch("https://ddstats.tw/player/json?player=" + encodeURIComponent(player2Name))
-                    ]);
-                    var playerData1 = await responses[0].json();
-                    var playerData2 = await responses[1].json();
-
-                    if (!responses[0].ok || !playerData1.profile) {
-                        throw new Error("\"" + player1Name + "\" was not found.");
-                    }
-
-                    if (!responses[1].ok || !playerData2.profile) {
-                        throw new Error("\"" + player2Name + "\" was not found.");
-                    }
-
-                    if (requestId !== comparisonRequestId) {
-                        return;
-                    }
-
-                    displayComparisonResults(playerData1, playerData2);
-                } catch (error) {
-                    if (requestId !== comparisonRequestId) {
-                        return;
-                    }
-
-                    comparisonResults.innerHTML = "";
-                    renderState(
-                        comparisonErrorMessage,
-                        "Could not compare these players",
-                        error instanceof TypeError
-                            ? "The player service did not answer. Check your connection and try again."
-                            : error.message || "The player service did not answer. Try again.",
-                        "Retry",
-                        comparePlayers
-                    );
-                }
-            }
-
-            function displayComparisonResults(player1Data, player2Data) {
-                comparisonResults.innerHTML = "";
-                var first = profileSummary(player1Data);
-                var second = profileSummary(player2Data);
-                var panel = document.createElement("div");
-                panel.className = "comparison-panel";
-                var wrap = document.createElement("div");
-                wrap.className = "table-wrap";
-                var table = document.createElement("table");
-                table.className = "table comparison-table";
-                var head = document.createElement("thead");
-                var headRow = document.createElement("tr");
-                ["Metric", first.name, second.name].forEach(function (label) {
-                    var cell = document.createElement("th");
-                    cell.scope = "col";
-                    cell.textContent = label;
-                    headRow.appendChild(cell);
-                });
-                head.appendChild(headRow);
-                table.appendChild(head);
-
-                var body = document.createElement("tbody");
-                [
-                    ["Points", first.points, second.points],
-                    ["Clan", first.clan, second.clan],
-                    ["Country", first.country, second.country],
-                    ["Total finishes", first.finishes, second.finishes],
-                    ["Total playtime", first.playtime, second.playtime],
-                    ["Mapper", first.mapper, second.mapper]
-                ].forEach(function (rowData) {
-                    var row = document.createElement("tr");
-                    rowData.forEach(function (value) {
-                        var cell = document.createElement("td");
-                        cell.textContent = value;
-                        row.appendChild(cell);
-                    });
-                    body.appendChild(row);
-                });
-                table.appendChild(body);
-                wrap.appendChild(table);
-                panel.appendChild(wrap);
-                comparisonResults.appendChild(panel);
-            }
-
             playerSearchForm.addEventListener("submit", function (event) {
                 event.preventDefault();
                 searchPlayer();
@@ -1600,14 +1544,6 @@
             });
 
             document.getElementById("shareProfileButton").addEventListener("click", sharePlayerProfile);
-            document.getElementById("comparePlayersButton").addEventListener("click", function () {
-                comparePlayers();
-            });
-
-            comparisonForm.addEventListener("submit", function (event) {
-                event.preventDefault();
-                comparePlayers();
-            });
 
             var teeContainer = document.querySelector(".teeassembler-tee");
 

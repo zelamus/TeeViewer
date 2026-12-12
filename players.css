@@ -10,16 +10,6 @@
    Page head and search toolbar
    -------------------------------------------------------------------------- */
 
-.page-head-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-}
-
-.compare-mobile {
-    display: none;
-}
-
 .toolbar {
     display: grid;
     gap: var(--space-4);
@@ -769,6 +759,22 @@
     background: transparent;
 }
 
+/* The wrap scrolls sideways only. A sticky header offsets over the first
+   row inside it. Keep player table headers in normal flow. */
+#playerStatsContainer .table th {
+    position: static;
+}
+
+.panel:has(.list-expand-controls) .table-wrap {
+    border-radius: 0;
+}
+
+.list-expand-controls {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
 .panel .table th:first-child,
 .panel .table td:first-child {
     padding-left: var(--space-4);
@@ -881,53 +887,6 @@
     min-height: 32px;
     padding: 0 var(--space-3);
     font-size: var(--text-xs);
-}
-
-/* --------------------------------------------------------------------------
-   Comparison
-   -------------------------------------------------------------------------- */
-
-.comparison-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    align-items: end;
-    gap: var(--space-3);
-    padding: var(--space-4);
-}
-
-.comparison-panel {
-    margin: 0 var(--space-4) var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-3);
-    background: var(--surface-2);
-}
-
-.comparison-panel .table-wrap {
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0 0 var(--radius-3) var(--radius-3);
-    background: transparent;
-}
-
-.comparison-table th:first-child,
-.comparison-table td:first-child {
-    width: 40%;
-    color: var(--muted);
-    font-weight: 500;
-}
-
-.comparison-table td {
-    color: var(--text);
-}
-
-.comparison-table td:first-child {
-    color: var(--text-2);
-}
-
-.comparison-table th:nth-child(n + 2),
-.comparison-table td:nth-child(n + 2) {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
 }
 
 /* --------------------------------------------------------------------------
@@ -1405,20 +1364,6 @@
         grid-template-columns: 1fr;
     }
 
-    .comparison-form {
-        grid-template-columns: 1fr;
-    }
-
-    #playerComparisonSection .panel-head {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--space-1);
-    }
-
-    .comparison-form .button {
-        width: 100%;
-    }
-
     .dialog-meta {
         grid-template-columns: 1fr;
     }
@@ -1429,19 +1374,6 @@
    -------------------------------------------------------------------------- */
 
 @media (max-width: 560px) {
-    .page-head-actions {
-        display: none;
-    }
-
-    .compare-mobile {
-        display: block;
-        margin: 0;
-    }
-
-    .compare-mobile .button {
-        width: 100%;
-    }
-
     .toolbar {
         padding: var(--space-3);
     }

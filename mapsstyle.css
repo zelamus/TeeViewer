@@ -41,7 +41,6 @@
 
 .filter-panel-head {
     margin-bottom: var(--space-3);
-    margin-left: calc(-1 * var(--space-4));
 }
 
 .filter-grid {
